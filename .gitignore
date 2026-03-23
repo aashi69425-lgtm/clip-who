@@ -1,0 +1,81 @@
+# 🔐 Environment variables
+.env
+.env.*
+*.env
+
+# 🐍 Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 📦 Virtual environments
+venv/
+env/
+ENV/
+.venv/
+
+# 🗄️ Database
+db.sqlite3
+db.sqlite3-journal
+
+# 📁 Static & media files
+/staticfiles/
+/media/
+
+# 🧾 Logs
+*.log
+
+# ⚙️ Django stuff
+*.pot
+*.pyc
+local_settings.py
+
+# 📦 Distribution / packaging
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# 🧪 Testing
+.coverage
+.tox/
+.nox/
+pytest_cache/
+
+# 🧰 IDEs / Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 🖥️ OS files
+.DS_Store
+Thumbs.db
+
+# 🔒 Secrets
+secret_key.txt
+
+# 📁 Migrations (optional - usually keep them)
+# **/migrations/*
+# !**/migrations/__init__.py
+
+# 🐳 Docker (if used)
+*.pid
+*.seed
+*.pid.lock
+
+# 📦 Node (if frontend included)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*

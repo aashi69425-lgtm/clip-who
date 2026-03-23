@@ -1,0 +1,432 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% if editing_campaign %}Edit Campaign{% elif editing_review %}Edit Review{% else %}Admin Dashboard{% endif %} - ClipWho</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eaffe5', 100: '#d0ffca', 200: '#a3ff97', 300: '#6dfc5a',
+                            400: '#4ae835', 500: '#2ecc16', 600: '#22a30d', 700: '#1d7c10',
+                            800: '#1c6213', 900: '#1a5314', 950: '#082e05',
+                        },
+                        surface: {
+                            50: '#fafafa', 100: '#f4f4f5', 200: '#e4e4e7',
+                            700: '#18181b', 800: '#111111', 900: '#0a0a0a',
+                        }
+                    },
+                },
+            },
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .form-row label { display:block;font-size:0.8rem;font-weight:600;color:#a1a1aa;margin-bottom:0.4rem;letter-spacing:0.025em;text-transform:uppercase; }
+        .form-row input[type="text"],.form-row input[type="number"],.form-row input[type="url"],.form-row input[type="file"],.form-row textarea,.form-row select { width:100%;padding:0.65rem 0.85rem;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:0.75rem;color:#e4e4e7;font-size:0.875rem;transition:all 0.3s;outline:none; }
+        .form-row input:focus,.form-row textarea:focus,.form-row select:focus { border-color:rgba(46,204,22,0.5);box-shadow:0 0 0 3px rgba(46,204,22,0.08); }
+        .form-row input[type="checkbox"] { width:1.1rem;height:1.1rem;accent-color:#2ecc16;border-radius:0.25rem;cursor:pointer; }
+        .form-row .helptext { font-size:0.75rem;color:#52525b;margin-top:0.25rem; }
+        .form-row ul.errorlist { list-style:none;padding:0;margin:0.25rem 0 0 0; }
+        .form-row ul.errorlist li { font-size:0.75rem;color:#ef4444;background:rgba(239,68,68,0.08);padding:0.3rem 0.6rem;border-radius:0.5rem;margin-top:0.2rem; }
+        .result-input,.review-input { width:100%;padding:0.65rem 0.85rem;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:0.75rem;color:#e4e4e7;font-size:0.875rem;transition:all 0.3s;outline:none; }
+        .result-input:focus { border-color:rgba(6,182,212,0.5);box-shadow:0 0 0 3px rgba(6,182,212,0.08); }
+        .review-input:focus { border-color:rgba(236,72,153,0.5);box-shadow:0 0 0 3px rgba(236,72,153,0.08); }
+        .review-input::placeholder { color:#3f3f46; }
+        @keyframes statusPulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+        .status-pulse { animation:statusPulse 2s ease-in-out infinite; }
+        @keyframes fadeSlideUp { from{opacity:0;transform:translateY(20px);} to{opacity:1;transform:translateY(0);} }
+        .card-animate { animation:fadeSlideUp 0.5s ease-out forwards;opacity:0; }
+        @keyframes shake { 0%,100%{transform:translateX(0);} 25%{transform:translateX(-5px);} 75%{transform:translateX(5px);} }
+        .shake { animation:shake 0.4s ease-in-out; }
+        @keyframes pulseGlow { 0%,100%{box-shadow:0 0 0 0 rgba(6,182,212,0.2);} 50%{box-shadow:0 0 20px 2px rgba(6,182,212,0.1);} }
+        .glow-cyan { animation:pulseGlow 3s ease-in-out infinite; }
+        .modal-backdrop { position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;opacity:0;visibility:hidden;transition:all 0.3s ease; }
+        .modal-backdrop.active { opacity:1;visibility:visible; }
+        .modal-content { transform:scale(0.9) translateY(20px);transition:all 0.4s cubic-bezier(0.175,0.885,0.32,1.275); }
+        .modal-backdrop.active .modal-content { transform:scale(1) translateY(0); }
+        ::-webkit-scrollbar { width:6px; }
+        ::-webkit-scrollbar-track { background:transparent; }
+        ::-webkit-scrollbar-thumb { background:#27272a;border-radius:99px; }
+    </style>
+</head>
+
+<body class="bg-surface-900 text-zinc-200 min-h-screen">
+
+    <!-- ========== SIDEBAR ========== -->
+    <aside id="sidebar" class="fixed top-0 left-0 z-40 h-full w-64 bg-surface-800 border-r border-white/5 transform -translate-x-full lg:translate-x-0 transition-transform duration-300">
+        <div class="flex flex-col h-full">
+            <div class="px-6 py-5 border-b border-white/5">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-brand-500/20 flex items-center justify-center">
+                        <svg class="w-5 h-5 text-brand-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                    </div>
+                    <div>
+                        <h1 class="text-sm font-bold text-white">ClipWho</h1>
+                        <p class="text-[10px] text-zinc-500 uppercase tracking-wider">Admin Panel</p>
+                    </div>
+                </div>
+            </div>
+            <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+                <p class="px-3 text-[10px] font-semibold text-zinc-600 uppercase tracking-widest mb-2">Main</p>
+                <a href="/camp/admin-dashboard/" class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-brand-500/10 text-brand-400 text-sm font-medium transition-all">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                    Dashboard
+                </a>
+                <a href="#campaigns-section" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-zinc-400 hover:text-white hover:bg-white/5 text-sm font-medium transition-all">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                    Campaigns<span class="ml-auto text-[10px] bg-brand-500/20 text-brand-400 font-bold px-2 py-0.5 rounded-full">{{ campaigns|length }}</span>
+                </a>
+                <a href="#add-campaign" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-zinc-400 hover:text-white hover:bg-white/5 text-sm font-medium transition-all">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M12 4v16m8-8H4"/></svg>
+                    Add Campaign
+                </a>
+                <a href="#edit-results" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-zinc-400 hover:text-white hover:bg-white/5 text-sm font-medium transition-all">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                    Edit Results
+                </a>
+                <a href="#manage-reviews" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-zinc-400 hover:text-white hover:bg-white/5 text-sm font-medium transition-all">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+                    Reviews<span class="ml-auto text-[10px] bg-pink-500/20 text-pink-400 font-bold px-2 py-0.5 rounded-full">{{ reviews|length }}</span>
+                </a>
+                <p class="px-3 pt-6 text-[10px] font-semibold text-zinc-600 uppercase tracking-widest mb-2">Quick Links</p>
+                <a href="/" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-zinc-400 hover:text-white hover:bg-white/5 text-sm font-medium transition-all">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                    View Site
+                </a>
+            </nav>
+            <div class="px-4 py-4 border-t border-white/5">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-full bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center text-white text-xs font-bold">A</div>
+                    <div class="flex-1 min-w-0"><p class="text-xs font-semibold text-white truncate">Admin</p><p class="text-[10px] text-zinc-500 truncate">admin@clipwho.com</p></div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ========== MAIN ========== -->
+    <div class="lg:ml-64 min-h-screen">
+        <header class="sticky top-0 z-30 bg-surface-900/80 backdrop-blur-xl border-b border-white/5">
+            <div class="flex items-center justify-between px-6 py-4">
+                <button id="sidebarToggle" class="lg:hidden w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-zinc-400 hover:text-white transition-colors">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+                </button>
+                <div>
+                    <h2 class="text-lg font-bold text-white">
+                        {% if editing_campaign %}Editing: {{ editing_campaign.title }}{% elif editing_review %}Editing Review: {{ editing_review.name }}{% else %}Dashboard{% endif %}
+                    </h2>
+                    <p class="text-xs text-zinc-500">{% if editing_campaign or editing_review %}Update details below{% else %}Manage your campaigns & reviews{% endif %}</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    {% if editing_campaign or editing_review %}
+                    <a href="/camp/admin-dashboard/" class="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-sm font-medium text-zinc-400 hover:text-white hover:bg-white/10 transition-all duration-300 inline-flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M6 18L18 6M6 6l12 12"/></svg>Cancel
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </header>
+
+        <main class="p-6 space-y-8">
+
+            <!-- Messages -->
+            {% if messages %}{% for message in messages %}
+            <div id="successMsg" class="flex items-center gap-3 p-4 rounded-xl border {% if message.tags == 'success' %}bg-green-500/10 border-green-500/20{% elif message.tags == 'error' %}bg-red-500/10 border-red-500/20{% else %}bg-blue-500/10 border-blue-500/20{% endif %}">
+                {% if message.tags == 'success' %}<svg class="w-5 h-5 text-green-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><span class="text-sm text-green-300 font-medium">{{ message }}</span>
+                {% elif message.tags == 'error' %}<svg class="w-5 h-5 text-red-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><span class="text-sm text-red-300 font-medium">{{ message }}</span>
+                {% else %}<svg class="w-5 h-5 text-blue-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><span class="text-sm text-blue-300 font-medium">{{ message }}</span>{% endif %}
+                <button onclick="this.parentElement.remove()" class="ml-auto text-zinc-500 hover:text-white transition-colors"><svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M6 18L18 6M6 6l12 12"/></svg></button>
+            </div>
+            {% endfor %}{% endif %}
+
+            <!-- Stats -->
+            {% if not editing_campaign and not editing_review %}
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+                <div class="bg-surface-800 border border-white/5 rounded-2xl p-5 hover:border-white/10 transition-all"><div class="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center mb-3"><svg class="w-5 h-5 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg></div><p class="text-2xl font-bold text-white">{{ campaigns|length }}</p><p class="text-xs text-zinc-500 mt-1">Campaigns</p></div>
+                <div class="bg-surface-800 border border-white/5 rounded-2xl p-5 hover:border-white/10 transition-all"><div class="w-10 h-10 rounded-xl bg-green-500/10 flex items-center justify-center mb-3"><svg class="w-5 h-5 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div><p class="text-2xl font-bold text-white" id="activeCount">0</p><p class="text-xs text-zinc-500 mt-1">Active</p></div>
+                <div class="bg-surface-800 border border-white/5 rounded-2xl p-5 hover:border-white/10 transition-all"><div class="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center mb-3"><svg class="w-5 h-5 text-amber-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg></div><p class="text-2xl font-bold text-white" id="featuredCount">0</p><p class="text-xs text-zinc-500 mt-1">Featured</p></div>
+                <div class="bg-surface-800 border border-white/5 rounded-2xl p-5 hover:border-white/10 transition-all"><div class="w-10 h-10 rounded-xl bg-red-500/10 flex items-center justify-center mb-3"><svg class="w-5 h-5 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div><p class="text-2xl font-bold text-white" id="expiredCount">0</p><p class="text-xs text-zinc-500 mt-1">Expired</p></div>
+                <div class="bg-surface-800 border border-white/5 rounded-2xl p-5 hover:border-white/10 transition-all"><div class="w-10 h-10 rounded-xl bg-pink-500/10 flex items-center justify-center mb-3"><svg class="w-5 h-5 text-pink-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg></div><p class="text-2xl font-bold text-white">{{ reviews|length }}</p><p class="text-xs text-zinc-500 mt-1">Reviews</p></div>
+            </div>
+            {% endif %}
+
+            <!-- Campaign Form (same as before - keeping it short for brevity) -->
+            <div id="add-campaign" class="bg-surface-800 border rounded-2xl overflow-hidden {% if editing_campaign %}border-amber-500/20 ring-1 ring-amber-500/10{% elif form.errors %}border-red-500/20 ring-1 ring-red-500/10 shake{% else %}border-white/5{% endif %}">
+                <div class="px-6 py-5 border-b border-white/5 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl flex items-center justify-center {% if editing_campaign %}bg-amber-500/10{% elif form.errors %}bg-red-500/10{% else %}bg-brand-500/10{% endif %}">
+                            {% if editing_campaign %}<svg class="w-5 h-5 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                            {% else %}<svg class="w-5 h-5 text-brand-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 4v16m8-8H4"/></svg>{% endif %}
+                        </div>
+                        <div>
+                            {% if editing_campaign %}<h3 class="text-base font-bold text-white">Edit Campaign</h3><p class="text-xs text-zinc-500">Editing "{{ editing_campaign.title }}"</p>
+                            {% else %}<h3 class="text-base font-bold text-white">Add New Campaign</h3><p class="text-xs text-zinc-500">Fill in the details below</p>{% endif %}
+                        </div>
+                    </div>
+                    {% if editing_campaign and editing_campaign.image %}<div class="hidden sm:flex items-center gap-3"><img src="{{ editing_campaign.image.url }}" class="w-12 h-12 rounded-xl object-cover border border-white/10"></div>{% endif %}
+                </div>
+                <form method="POST" enctype="multipart/form-data" class="p-6" {% if editing_campaign %}action="/camp/admin-dashboard/edit/{{ editing_campaign.id }}/"{% endif %}>
+                    {% csrf_token %}
+                    <div class="grid md:grid-cols-2 gap-x-6 gap-y-5">
+                        {% for field in form %}
+                        <div class="form-row {% if field.name == 'description' or field.name == 'link' %}md:col-span-2{% endif %}">
+                            <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+                            {% if field.errors %}<ul class="errorlist">{% for error in field.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <div class="flex items-center justify-end gap-3 mt-8 pt-6 border-t border-white/5">
+                        {% if editing_campaign %}<a href="/camp/admin-dashboard/" class="px-5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm font-medium text-zinc-400 hover:text-white hover:bg-white/10 transition-all">Cancel</a>
+                        <button type="submit" name="campaign_submit" class="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold transition-all flex items-center gap-2 shadow-lg shadow-amber-500/20"><svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M5 13l4 4L19 7"/></svg>Update</button>
+                        {% else %}<button type="reset" class="px-5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm font-medium text-zinc-400 hover:text-white hover:bg-white/10 transition-all">Reset</button>
+                        <button type="submit" name="campaign_submit" class="px-6 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold transition-all flex items-center gap-2 shadow-lg shadow-brand-500/20"><svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 4v16m8-8H4"/></svg>Create Campaign</button>{% endif %}
+                    </div>
+                </form>
+            </div>
+
+            <!-- Edit Results (keeping compact - same as your existing) -->
+            {% if not editing_campaign and not editing_review %}
+            <div id="edit-results" class="bg-surface-800 border border-white/5 rounded-2xl overflow-hidden">
+                <div class="px-6 py-5 border-b border-white/5 flex items-center justify-between">
+                    <div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl bg-cyan-500/10 flex items-center justify-center glow-cyan"><svg class="w-5 h-5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg></div><div><h3 class="text-base font-bold text-white">Edit Results</h3><p class="text-xs text-zinc-500">Update homepage metrics</p></div></div>
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-cyan-500/10 text-cyan-400 border border-cyan-500/20"><span class="w-1.5 h-1.5 rounded-full bg-cyan-400 status-pulse"></span>Live</span>
+                </div>
+                <form method="POST" action="/camp/admin-dashboard/" class="p-6">
+                    {% csrf_token %}
+                    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                        {% for field in result_form %}<div class="bg-white/[0.02] border border-white/5 rounded-2xl p-5 hover:border-cyan-500/20 transition-all"><label class="text-xs font-semibold text-zinc-400 uppercase tracking-wider block mb-3">{{ field.label }}</label>{{ field }}</div>{% endfor %}
+                    </div>
+                    <div class="flex justify-end mt-6 pt-6 border-t border-white/5">
+                        <button type="submit" name="result_submit" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-sm font-semibold transition-all flex items-center gap-2 shadow-lg shadow-cyan-500/20"><svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M5 13l4 4L19 7"/></svg>Save Results</button>
+                    </div>
+                </form>
+            </div>
+            {% endif %}
+
+
+            <!-- ========== ★ MANAGE REVIEWS ★ ========== -->
+            {% if not editing_campaign %}
+            <div id="manage-reviews" class="bg-surface-800 border border-white/5 rounded-2xl overflow-hidden {% if review_form.errors %}border-red-500/20 ring-1 ring-red-500/10 shake{% elif editing_review %}border-amber-500/20 ring-1 ring-amber-500/10{% endif %}">
+
+                <!-- Header -->
+                <div class="px-6 py-5 border-b border-white/5 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl {% if editing_review %}bg-amber-500/10{% else %}bg-pink-500/10{% endif %} flex items-center justify-center">
+                            {% if editing_review %}
+                            <svg class="w-5 h-5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                            {% else %}
+                            <svg class="w-5 h-5 text-pink-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <h3 class="text-base font-bold text-white">{% if editing_review %}Edit Review{% else %}Manage Reviews{% endif %}</h3>
+                            <p class="text-xs text-zinc-500">{% if editing_review %}Editing "{{ editing_review.name }}"{% else %}{{ reviews|length }} review{{ reviews|length|pluralize }}{% endif %}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        {% if editing_review %}
+                        <a href="/camp/admin-dashboard/#manage-reviews" class="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[11px] font-medium text-zinc-400 hover:text-white hover:bg-white/10 transition-all inline-flex items-center gap-1.5">
+                            <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M6 18L18 6M6 6l12 12"/></svg>Cancel
+                        </a>
+                        {% endif %}
+                        {% if reviews and not editing_review %}
+                        <button id="openDeleteAllModal" class="px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/20 text-[11px] font-medium text-red-400 hover:text-red-300 hover:bg-red-500/15 transition-all inline-flex items-center gap-1.5">
+                            <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            Delete All
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Add/Edit Review Form -->
+                <form method="POST" action="{% if editing_review %}/camp/admin-dashboard/edit-review/{{ editing_review.id }}/{% else %}/camp/admin-dashboard/{% endif %}" class="p-6 border-b border-white/5">
+                    {% csrf_token %}
+                    {% if review_form.errors %}
+                    <div class="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20">
+                        <p class="text-xs text-red-400 font-semibold">Fix errors below.</p>
+                    </div>
+                    {% endif %}
+                    <p class="text-xs text-zinc-500 mb-4 flex items-center gap-1.5">
+                        {% if editing_review %}<svg class="w-3.5 h-3.5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>Update review details
+                        {% else %}<svg class="w-3.5 h-3.5 text-pink-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 4v16m8-8H4"/></svg>Add a new testimonial{% endif %}
+                    </p>
+                    <div class="grid sm:grid-cols-4 gap-4 mb-4">
+                        <div class="sm:col-span-2">
+                            <label class="block text-[10px] font-semibold text-zinc-500 uppercase tracking-wider mb-1.5">Name</label>
+                            <input type="text" name="name" value="{{ review_form.name.value|default:'' }}" placeholder="e.g. Sarah Chen" class="review-input w-full {% if review_form.name.errors %}!border-red-500/40{% endif %}">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-zinc-500 uppercase tracking-wider mb-1.5">Rating (1-5)</label>
+                            <input type="number" name="rating" min="1" max="5" value="{{ review_form.rating.value|default:'' }}" placeholder="5" class="review-input w-full {% if review_form.rating.errors %}!border-red-500/40{% endif %}">
+                        </div>
+                        <div class="flex items-end">
+                            <button type="submit" name="{% if editing_review %}review_edit_submit{% else %}review_submit{% endif %}"
+                                    class="w-full px-4 py-2.5 rounded-xl text-white text-sm font-semibold transition-all flex items-center justify-center gap-2 shadow-lg {% if editing_review %}bg-amber-500 hover:bg-amber-600 shadow-amber-500/20{% else %}bg-pink-500 hover:bg-pink-600 shadow-pink-500/20{% endif %}">
+                                {% if editing_review %}<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M5 13l4 4L19 7"/></svg>Update
+                                {% else %}<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 4v16m8-8H4"/></svg>Add{% endif %}
+                            </button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-semibold text-zinc-500 uppercase tracking-wider mb-1.5">Comment</label>
+                        <textarea name="comment" rows="2" placeholder="What did the reviewer say?" class="review-input w-full {% if review_form.comment.errors %}!border-red-500/40{% endif %}">{{ review_form.comment.value|default:'' }}</textarea>
+                    </div>
+                </form>
+
+                <!-- Reviews List -->
+                {% if reviews %}
+                <div class="divide-y divide-white/5">
+                    {% for review in reviews %}
+                    <div class="px-6 py-4 flex items-start justify-between gap-4 hover:bg-white/[0.01] transition-colors group/review
+                        {% if editing_review and editing_review.id == review.id %}bg-amber-500/[0.03] border-l-2 border-amber-500{% endif %}">
+                        <div class="flex items-start gap-3 flex-1 min-w-0">
+                            <div class="w-10 h-10 rounded-full flex-shrink-0 flex items-center justify-center text-white font-bold text-sm"
+                                 style="background:linear-gradient(135deg,{% if forloop.counter|divisibleby:3 %}#f97316,#ef4444{% elif forloop.counter|divisibleby:2 %}#3b82f6,#8b5cf6{% else %}#4ae835,#22a30d{% endif %});">
+                                {{ review.name|make_list|first|upper }}
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-2 mb-1 flex-wrap">
+                                    <span class="text-sm font-semibold text-white">{{ review.name }}</span>
+                                    <div class="flex items-center gap-0.5">
+                                        {% for i in "12345" %}
+                                        {% if forloop.counter <= review.rating %}
+                                        <svg class="w-3 h-3 text-brand-500" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                                        {% else %}
+                                        <svg class="w-3 h-3 text-zinc-700" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                                        {% endif %}{% endfor %}
+                                    </div>
+                                    <span class="text-[10px] text-zinc-600">({{ review.rating }}/5)</span>
+                                </div>
+                                <p class="text-xs text-zinc-500 leading-relaxed line-clamp-2">"{{ review.comment }}"</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 opacity-40 group-hover/review:opacity-100 transition-opacity flex-shrink-0">
+                            <a href="/camp/admin-dashboard/edit-review/{{ review.id }}/" title="Edit" class="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-zinc-500 hover:text-amber-400 hover:border-amber-500/30 hover:bg-amber-500/5 transition-all">
+                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                            </a>
+                            <form method="POST" action="/camp/admin-dashboard/delete-review/{{ review.id }}/">
+                                {% csrf_token %}
+                                <button type="submit" title="Delete" onclick="return confirm('Delete review by {{ review.name }}?')" class="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-zinc-500 hover:text-red-400 hover:border-red-500/30 hover:bg-red-500/5 transition-all">
+                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="p-10 text-center">
+                    <div class="w-14 h-14 rounded-full bg-white/5 flex items-center justify-center mx-auto mb-3">
+                        <svg class="w-7 h-7 text-zinc-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1"><path d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+                    </div>
+                    <p class="text-sm text-zinc-600 mb-1 font-medium">No reviews yet</p>
+                    <p class="text-xs text-zinc-700">Add your first testimonial above.</p>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <!-- ★ DELETE ALL REVIEWS MODAL ★ -->
+            <div id="deleteAllModal" class="modal-backdrop">
+                <div class="modal-content w-[95%] max-w-md mx-auto">
+                    <div class="bg-surface-800 border border-red-500/20 rounded-3xl overflow-hidden shadow-2xl">
+                        <div class="p-8 text-center">
+                            <div class="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center mx-auto mb-4">
+                                <svg class="w-8 h-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </div>
+                            <h3 class="text-lg font-bold text-white mb-2">Delete All Reviews?</h3>
+                            <p class="text-sm text-zinc-400 mb-1">This will permanently remove all <span class="text-red-400 font-semibold">{{ reviews|length }}</span> reviews.</p>
+                            <p class="text-xs text-red-400/70 mb-6">This action cannot be undone.</p>
+                            <div class="flex items-center justify-center gap-3">
+                                <button id="closeDeleteAllModal" class="px-5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm font-medium text-zinc-400 hover:text-white hover:bg-white/10 transition-all">Cancel</button>
+                                <form method="POST" action="/camp/admin-dashboard/delete-all-reviews/">
+                                    {% csrf_token %}
+                                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 text-white text-sm font-semibold transition-all flex items-center gap-2 shadow-lg shadow-red-500/20">
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                        Delete All Forever
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+
+            <!-- Campaigns List (same as your existing) -->
+            <div id="campaigns-section">
+                <div class="flex items-center justify-between mb-6"><div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl bg-purple-500/10 flex items-center justify-center"><svg class="w-5 h-5 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg></div><div><h3 class="text-base font-bold text-white">All Campaigns</h3><p class="text-xs text-zinc-500">{{ campaigns|length }} total</p></div></div></div>
+                <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
+                    {% for campaign in campaigns %}
+                    <div class="card-animate bg-surface-800 border rounded-2xl overflow-hidden hover:shadow-lg hover:shadow-black/20 transition-all duration-500 group {% if editing_campaign and editing_campaign.id == campaign.id %}border-amber-500/30 ring-1 ring-amber-500/10{% else %}border-white/5 hover:border-white/10{% endif %}" style="animation-delay:{{ forloop.counter0 }}00ms;" data-status="{{ campaign.status }}" data-featured="{{ campaign.is_featured }}">
+                        <div class="relative h-40 overflow-hidden">
+                            {% if campaign.image %}<img src="{{ campaign.image.url }}" alt="{{ campaign.title }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700">
+                            {% else %}<div class="w-full h-full bg-gradient-to-br from-brand-900/40 via-brand-950 to-surface-900 flex items-center justify-center"><svg class="w-12 h-12 text-white/5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="0.8"><path d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg></div>{% endif %}
+                            <div class="absolute inset-0 bg-gradient-to-t from-surface-800 via-transparent to-transparent"></div>
+                            <div class="absolute top-3 left-3"><span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider backdrop-blur-md border {% if campaign.status == 'active' %}bg-green-500/15 text-green-400 border-green-500/20{% elif campaign.status == 'about_to_end' %}bg-amber-500/15 text-amber-400 border-amber-500/20{% elif campaign.status == 'paused' %}bg-zinc-500/15 text-zinc-400 border-zinc-500/20{% elif campaign.status == 'expired' %}bg-red-500/15 text-red-400 border-red-500/20{% endif %}"><span class="w-1.5 h-1.5 rounded-full status-pulse {% if campaign.status == 'active' %}bg-green-400{% elif campaign.status == 'about_to_end' %}bg-amber-400{% elif campaign.status == 'paused' %}bg-zinc-400{% elif campaign.status == 'expired' %}bg-red-400{% endif %}"></span>{{ campaign.get_status_display }}</span></div>
+                            {% if campaign.is_featured %}<div class="absolute top-3 right-3"><div class="w-7 h-7 rounded-full bg-amber-500/20 backdrop-blur-md border border-amber-500/30 flex items-center justify-center"><svg class="w-3.5 h-3.5 text-amber-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg></div></div>{% endif %}
+                            {% if campaign.formatted_ppv %}<div class="absolute bottom-3 right-3"><span class="px-2.5 py-1 rounded-full bg-brand-500/90 text-white text-[10px] font-bold backdrop-blur-sm">{{ campaign.formatted_ppv }}</span></div>{% endif %}
+                        </div>
+                        <div class="p-5">
+                            <h4 class="text-sm font-bold text-white mb-1.5 line-clamp-1 group-hover:text-brand-400 transition-colors">{{ campaign.title }}</h4>
+                            <p class="text-xs text-zinc-500 line-clamp-2 mb-4 leading-relaxed">{{ campaign.description|truncatewords:20 }}</p>
+                            <div class="flex items-center gap-3 mb-4"><div class="flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-zinc-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><span class="text-xs font-semibold text-zinc-400">{{ campaign.formatted_budget }}</span></div>{% if campaign.end_date %}<div class="flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-zinc-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg><span class="text-xs text-zinc-600">{{ campaign.end_date|date:"M d, Y" }}</span></div>{% endif %}</div>
+                        </div>
+                        <div class="px-5 py-3 border-t border-white/5 flex items-center justify-between">
+                            <span class="text-[10px] text-zinc-600">{{ campaign.created_at|date:"M d, Y" }}</span>
+                            <div class="flex items-center gap-2">
+                                <a href="/camp/admin-dashboard/edit/{{ campaign.id }}/" title="Edit" class="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-zinc-500 hover:text-amber-400 hover:border-amber-500/30 hover:bg-amber-500/5 transition-all"><svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></a>
+                                <a href="/camp/admin-dashboard/delete/{{ campaign.id }}/" title="Delete" class="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-zinc-500 hover:text-red-400 hover:border-red-500/30 hover:bg-red-500/5 transition-all"><svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></a>
+                            </div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="md:col-span-2 xl:col-span-3 text-center py-20"><p class="text-sm text-zinc-600">No campaigns yet.</p></div>
+                    {% endfor %}
+                </div>
+            </div>
+
+        </main>
+        <footer class="px-6 py-4 border-t border-white/5"><p class="text-xs text-zinc-600 text-center">&copy; 2025 ClipWho Admin.</p></footer>
+    </div>
+
+    <script>
+        const sidebar=document.getElementById('sidebar'),toggle=document.getElementById('sidebarToggle');
+        let sidebarOpen=false;
+        if(toggle)toggle.addEventListener('click',()=>{sidebarOpen=!sidebarOpen;sidebar.classList.toggle('-translate-x-full',!sidebarOpen);});
+        document.addEventListener('click',e=>{if(sidebarOpen&&!sidebar.contains(e.target)&&e.target!==toggle&&!toggle.contains(e.target)){sidebarOpen=false;sidebar.classList.add('-translate-x-full');}});
+        document.querySelectorAll('a[href^="#"]').forEach(a=>{a.addEventListener('click',function(e){const t=document.querySelector(this.getAttribute('href'));if(t){e.preventDefault();t.scrollIntoView({behavior:'smooth',block:'start'});if(window.innerWidth<1024){sidebarOpen=false;sidebar.classList.add('-translate-x-full');}}});});
+
+        // Stats
+        document.addEventListener('DOMContentLoaded',()=>{const cards=document.querySelectorAll('[data-status]');let a=0,x=0,f=0;cards.forEach(c=>{if(c.dataset.status==='active')a++;if(c.dataset.status==='expired')x++;if(c.dataset.featured==='True')f++;});const el=id=>document.getElementById(id);if(el('activeCount'))el('activeCount').textContent=a;if(el('expiredCount'))el('expiredCount').textContent=x;if(el('featuredCount'))el('featuredCount').textContent=f;});
+
+        // Auto-scroll
+        {% if editing_campaign or form.errors %}document.addEventListener('DOMContentLoaded',()=>{document.getElementById('add-campaign').scrollIntoView({behavior:'smooth',block:'start'});});{% endif %}
+        {% if editing_review or review_form.errors %}document.addEventListener('DOMContentLoaded',()=>{document.getElementById('manage-reviews').scrollIntoView({behavior:'smooth',block:'start'});});{% endif %}
+        {% if result_form.errors %}document.addEventListener('DOMContentLoaded',()=>{document.getElementById('edit-results').scrollIntoView({behavior:'smooth',block:'start'});});{% endif %}
+        document.addEventListener('DOMContentLoaded',()=>{if(window.location.hash){setTimeout(()=>{const el=document.querySelector(window.location.hash);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});},300);}});
+
+        // Auto-dismiss message
+        document.addEventListener('DOMContentLoaded',()=>{const msg=document.getElementById('successMsg');if(msg)setTimeout(()=>{msg.style.transition='opacity 0.5s,transform 0.5s';msg.style.opacity='0';msg.style.transform='translateY(-10px)';setTimeout(()=>msg.remove(),500);},5000);});
+
+        // Style inputs
+        document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('#edit-results input').forEach(i=>{if(!i.classList.contains('result-input'))i.classList.add('result-input');});});
+
+        // Delete All Modal
+        const delAllModal=document.getElementById('deleteAllModal');
+        const openDelAll=document.getElementById('openDeleteAllModal');
+        const closeDelAll=document.getElementById('closeDeleteAllModal');
+        if(openDelAll)openDelAll.addEventListener('click',()=>delAllModal.classList.add('active'));
+        if(closeDelAll)closeDelAll.addEventListener('click',()=>delAllModal.classList.remove('active'));
+        if(delAllModal)delAllModal.addEventListener('click',e=>{if(e.target===delAllModal)delAllModal.classList.remove('active');});
+        document.addEventListener('keydown',e=>{if(e.key==='Escape'&&delAllModal)delAllModal.classList.remove('active');});
+    </script>
+</body>
+</html>
